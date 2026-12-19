@@ -227,7 +227,7 @@ jobs:
         run: |
           set -o pipefail
           node --test --test-reporter=tap "test/*.test.mjs" | tee /tmp/tap.txt
-          node scripts/check-tap.mjs 12 < /tmp/tap.txt
+          node scripts/check-tap.mjs 14 < /tmp/tap.txt
 
   integration-floor:
     # Strapi and the SDK at the lowest versions package.json accepts, on the lowest Node: the whole
@@ -263,7 +263,7 @@ jobs:
         run: |
           set -o pipefail
           node --test --test-reporter=tap "test/*.test.mjs" | tee /tmp/tap.txt
-          node scripts/check-tap.mjs 12 < /tmp/tap.txt
+          node scripts/check-tap.mjs 14 < /tmp/tap.txt
 
   # No examples job, on purpose: an integration ships no `examples/` (INTEGRATION_CONTRACT.md,
   # Documentation). Every snippet in README.md and docs/ has a test in test/provider.test.ts

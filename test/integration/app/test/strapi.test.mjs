@@ -244,6 +244,32 @@ test("9. Content API hostile bodies: an array and a malformed option are refused
   assert.equal(mock.requests.length, 0);
 });
 
+test("10. admin test email: one request with Strapi's own subject", async () => {
+  const auth = await adminAuth();
+
+  const reply = await http("POST", "/email/test", { to: "owner@acme.test" }, auth);
+
+  assert.equal(reply.status, 200);
+  assert.equal(mock.requests.length, 1);
+  assert.equal(mock.requests[0].body.subject, "Strapi test mail to: owner@acme.test");
+  assert.equal(mock.requests[0].body.to, "owner@acme.test");
+});
+
+test("11. admin test email refused: the admin panel gets HTTP 400 with the API's reason and request id", async () => {
+  const auth = await adminAuth();
+  mock.enqueue({
+    status: 422,
+    headers: { "x-request-id": "req_11" },
+    body: { name: "from_domain_not_allowed", message: "The sender domain is not verified" },
+  });
+
+  const reply = await http("POST", "/email/test", { to: "owner@acme.test" }, auth);
+
+  assert.equal(reply.status, 400);
+  assert.match(reply.json.error.message, /from_domain_not_allowed, request req_11/);
+  assert.equal(mock.requests.length, 1);
+});
+
 test("12. admin settings and verify: supportsVerify is true and verify checks the key once", async () => {
   const auth = await adminAuth();
 
