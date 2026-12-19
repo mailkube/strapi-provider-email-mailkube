@@ -192,6 +192,79 @@ jobs:
           node smoke/run.mjs
           node smoke/require.cjs
 
+  integration:
+    # The packed tarball inside a real Strapi 5 (test/integration/app, the lockfile's Strapi) with
+    # the real SDK, on every Node CI runs. Only the Mailkube API is mocked, by a local server at
+    # its network seam. Gated on the TAP summary, never on the exit code: a bare `node --test` that
+    # finds no file exits 0. See .rules/STRAPI_INTEGRATION.md.
+    needs: pack
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24", "26"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: test/integration/app/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: tarball
+      - name: Install the harness
+        working-directory: test/integration/app
+        run: npm ci --no-audit --no-fund
+      - name: Install the packed provider the way a Strapi project installs it
+        working-directory: test/integration/app
+        run: npm install --no-save --no-audit --no-fund ../../../pkg.tgz
+      - name: What is installed
+        working-directory: test/integration/app
+        run: npm ls @strapi/strapi better-sqlite3 strapi-provider-email-mailkube
+      - name: Run the harness (the TAP summary is checked)
+        working-directory: test/integration/app
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap "test/*.test.mjs" | tee /tmp/tap.txt
+          node scripts/check-tap.mjs 10 < /tmp/tap.txt
+
+  integration-floor:
+    # Strapi and the SDK at the lowest versions package.json accepts, on the lowest Node: the whole
+    # @strapi family at the peer floor (pin-floor.mjs overrides every package at major 5, since
+    # pinning only @strapi/strapi leaves a mixed tree whose error middleware turns every provider
+    # 400 into a 500) and the SDK at 1.3.1. See .rules/CI_GATES.md section 2.
+    needs: pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.12.0"
+      - uses: actions/download-artifact@v8
+        with:
+          name: tarball
+      - name: Pin the Strapi family at the floor
+        working-directory: test/integration/app
+        run: node scripts/pin-floor.mjs 5.61.0
+      - name: Install the floor
+        working-directory: test/integration/app
+        run: npm install --no-audit --no-fund
+      - name: Install the packed provider, with the SDK at its floor
+        working-directory: test/integration/app
+        run: npm install --no-save --no-audit --no-fund ../../../pkg.tgz @mailkube/mailkube-node@1.3.1
+      - name: The floor is what is installed
+        working-directory: test/integration/app
+        run: |
+          node scripts/check-floor.mjs 5.61.0 1.3.1
+          npm ls better-sqlite3
+      - name: Run the harness (the TAP summary is checked)
+        working-directory: test/integration/app
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap "test/*.test.mjs" | tee /tmp/tap.txt
+          node scripts/check-tap.mjs 10 < /tmp/tap.txt
+
   # No examples job, on purpose: an integration ships no `examples/` (INTEGRATION_CONTRACT.md,
   # Documentation). Every snippet in README.md and docs/ has a test in test/provider.test.ts
   # instead, so the example-compilation gate of CI_GATES.md has nothing to compile.

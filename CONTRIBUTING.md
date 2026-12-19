@@ -37,6 +37,9 @@ npx --yes jscpd@4 --config .jscpd.json .   # duplication (DRY) gate, blocks at >
 ./scripts/check-rule-index.sh              # every .rules/*.md indexed in AGENTS.md
 ```
 
+The integration suite boots a real Strapi 5 with the packed provider and a mock Mailkube API
+(`test/integration/app`); [.rules/SOLID_DRY_KISS.md](.rules/SOLID_DRY_KISS.md) has its commands.
+
 `pre-commit run --all-files` runs the format, lint and jscpd hooks in one shot.
 
 Unit tests drive the real SDK over a stub `fetch`. Nothing sends real mail and no API key is
