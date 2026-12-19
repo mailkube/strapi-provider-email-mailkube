@@ -264,3 +264,93 @@ describe("verify", () => {
     expect((error as MailkubeProviderError).statusCode).toBeUndefined();
   });
 });
+
+describe("the README's snippets", () => {
+  const README_SETTINGS = {
+    defaultFrom: "Acme <hello@yourdomain.com>",
+    defaultReplyTo: "support@yourdomain.com",
+  };
+
+  /**
+   * The README's configuration block, over a stub.
+   * @param answer - The canned answer.
+   * @returns The provider and the stub.
+   */
+  function configured(answer: StubResponse = {}) {
+    const stub = stubFetch(answer);
+    const provider = init({ apiKey: "mk_test_readme", fetch: stub.fetch }, README_SETTINGS);
+    return { provider, stub };
+  }
+
+  it("Configure: the settings fill from and reply-to of a message that sets none", async () => {
+    const { provider, stub } = configured();
+
+    await provider.send({
+      to: "customer@example.com",
+      subject: "Your order shipped",
+      html: "<p>It is on its way.</p>",
+    });
+
+    expect(stub.calls[0]?.body).toMatchObject({
+      from: "Acme <hello@yourdomain.com>",
+      reply_to: "support@yourdomain.com",
+      to: "customer@example.com",
+      subject: "Your order shipped",
+      html: "<p>It is on its way.</p>",
+    });
+  });
+
+  it("Send: resolves with the SDK's Email, carrying id, messageId and idempotentReplayed", async () => {
+    const { provider } = configured({
+      body: { id: "em_readme", message_id: "<em_readme@mailkube>" },
+    });
+
+    const email = await provider.send({ to: "customer@example.com", subject: "s", text: "t" });
+
+    expect(email).toMatchObject({
+      id: "em_readme",
+      messageId: "<em_readme@mailkube>",
+      idempotentReplayed: false,
+    });
+  });
+
+  it("Mailkube features: tags and the idempotency key reach the wire; a replay is flagged", async () => {
+    const { provider, stub } = configured({
+      body: { id: "em_readme", message_id: "<m@x>" },
+      headers: { "idempotent-replayed": "true" },
+    });
+
+    const email = await provider.send({
+      to: "customer@example.com",
+      subject: "Your order shipped",
+      html: "<p>It is on its way.</p>",
+      mailkube: {
+        tags: [{ name: "kind", value: "shipping" }],
+        idempotencyKey: "order-1234-shipped",
+      },
+    });
+
+    expect(stub.calls[0]?.body?.tags).toEqual([{ name: "kind", value: "shipping" }]);
+    expect(stub.calls[0]?.headers["Idempotency-Key"]).toBe("order-1234-shipped");
+    expect(email.idempotentReplayed).toBe(true);
+  });
+
+  it("Check your key: verify resolves", async () => {
+    const { provider } = configured({ body: KEY_ANSWER });
+
+    await expect(provider.verify()).resolves.toBeUndefined();
+  });
+
+  it("Mailkube features: scheduledAt travels as an ISO string over the Content API", async () => {
+    const { provider, stub } = configured();
+
+    await provider.send({
+      to: "a@example.com",
+      subject: "s",
+      text: "t",
+      mailkube: { scheduledAt: "2027-01-02T03:04:05Z" },
+    });
+
+    expect(stub.calls[0]?.body?.scheduled_at).toBe("2027-01-02T03:04:05Z");
+  });
+});
