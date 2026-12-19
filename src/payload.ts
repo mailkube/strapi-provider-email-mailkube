@@ -15,6 +15,25 @@ import { isUnset, omitUndefined } from "./unset.js";
 export type { EmailAddress } from "./addresses.js";
 export type { MailkubeAttachment } from "./attachments.js";
 
+/** The SDK send options a message may carry under its `mailkube` key. */
+const MAILKUBE_KEYS = [
+  "tags",
+  "topic",
+  "templateId",
+  "templateVersion",
+  "variables",
+  "scheduledAt",
+  "batchId",
+  "idempotencyKey",
+] as const;
+
+/**
+ * The Mailkube send options of one message, read from its `mailkube` key: the SDK's own fields,
+ * with the SDK's documentation. Over `POST /api/email` the key arrives as JSON, so `scheduledAt` is
+ * an ISO string there, which the SDK accepts.
+ */
+export type MailkubeMessageOptions = Pick<SendEmailParams, (typeof MAILKUBE_KEYS)[number]>;
+
 /** The `settings` of the `email` plugin's config that this provider reads. */
 export interface MailkubeProviderSettings {
   /** The sender used when a message sets none. Put an address on a domain verified in Mailkube. */
@@ -34,6 +53,8 @@ export interface MailkubeSendOptions extends HeaderOptions {
   text?: string;
   html?: string;
   attachments?: MailkubeAttachment[];
+  /** Mailkube's own send options: tags, topic, template, scheduling, idempotency. */
+  mailkube?: MailkubeMessageOptions;
 }
 
 /**
@@ -43,6 +64,19 @@ export interface MailkubeSendOptions extends HeaderOptions {
  */
 function setOrUndefined(value: string | null | undefined): string | undefined {
   return isUnset(value) ? undefined : value;
+}
+
+/**
+ * The Mailkube send options of a message that are set, and nothing else under that key.
+ * @param options - The send options.
+ * @returns The options that are set; `undefined`, `null` and `""` are left out, so an empty
+ *   `idempotencyKey` never becomes a header.
+ */
+function mailkubeOptions(options: MailkubeSendOptions): Partial<MailkubeMessageOptions> {
+  const given = options.mailkube ?? {};
+  return Object.fromEntries(
+    MAILKUBE_KEYS.filter((key) => !isUnset(given[key])).map((key) => [key, given[key]]),
+  );
 }
 
 /**
@@ -73,5 +107,5 @@ export function toSendParams(
     headers: toHeaders(options),
     attachments: options.attachments?.length ? options.attachments.map(toAttachment) : undefined,
   };
-  return omitUndefined(candidate);
+  return { ...omitUndefined(candidate), ...mailkubeOptions(options) };
 }
