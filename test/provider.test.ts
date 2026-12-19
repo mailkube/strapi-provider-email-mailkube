@@ -5,7 +5,7 @@ import { MailkubeProviderError } from "../src/errors.js";
 import { init } from "../src/provider.js";
 import { version } from "../src/version.js";
 import { REFUSAL_CASES, VALID } from "./refusal-cases.js";
-import { API_KEY, BASE_URL, stubFetch, type StubResponse } from "./helpers.js";
+import { API_KEY, BASE_URL, KEY_ANSWER, stubFetch, type StubResponse } from "./helpers.js";
 
 const SETTINGS = { defaultFrom: "Acme <hello@example.test>", defaultReplyTo: "help@example.test" };
 
@@ -25,8 +25,8 @@ function setup(response: StubResponse | StubResponse[] = {}) {
 }
 
 describe("init", () => {
-  it("returns send and nothing else yet", () => {
-    expect(Object.keys(setup().provider)).toEqual(["send"]);
+  it("returns send and verify, and nothing else", () => {
+    expect(Object.keys(setup().provider)).toEqual(["send", "verify"]);
   });
 
   it("works with no arguments when the environment holds the key", () => {
@@ -216,5 +216,51 @@ describe("send", () => {
     expect(error).toMatchObject({ permanent: false, errorName: "application_error" });
     expect((error as MailkubeProviderError).statusCode).toBeUndefined();
     expect(stub.calls).toHaveLength(1);
+  });
+});
+
+describe("verify", () => {
+  it("resolves when the key can send, after one GET api-keys/me with the provider's headers", async () => {
+    const { provider, stub } = setup({ body: KEY_ANSWER });
+
+    await expect(provider.verify()).resolves.toBeUndefined();
+
+    expect(stub.calls).toHaveLength(1);
+    expect(stub.calls[0]).toMatchObject({
+      url: `${BASE_URL}api-keys/me`,
+      method: "GET",
+      headers: { Authorization: `Bearer ${API_KEY}` },
+    });
+    expect(stub.calls[0]?.headers["User-Agent"]).toMatch(/ strapi-provider-email-mailkube\/\d/);
+  });
+
+  it("rejects a 403 with a permanent error naming the API's reason", async () => {
+    const { provider } = setup({
+      status: 403,
+      body: { name: "invalid_api_key", message: "The API key is not valid" },
+      headers: { "x-request-id": "req_8" },
+    });
+
+    const error = await provider.verify().catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(MailkubeProviderError);
+    expect(error).toMatchObject({
+      permanent: true,
+      statusCode: 400,
+      errorName: "invalid_api_key",
+      requestId: "req_8",
+    });
+  });
+
+  it("rejects a 503 as transient", async () => {
+    const { provider } = setup({
+      status: 503,
+      body: { name: "application_error", message: "down" },
+    });
+
+    const error = await provider.verify().catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ permanent: false });
+    expect((error as MailkubeProviderError).statusCode).toBeUndefined();
   });
 });

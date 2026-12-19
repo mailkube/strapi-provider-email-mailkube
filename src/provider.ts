@@ -28,6 +28,12 @@ export interface MailkubeEmailProvider {
    *   transient one (no `statusCode`) that a retry may clear.
    */
   send(options: MailkubeSendOptions): Promise<Email>;
+  /**
+   * Check that the API key can send: one `GET api-keys/me`, which counts as a use of the key.
+   * Strapi's admin panel calls it from Settings, Email, and shows `supportsVerify` because it exists.
+   * @throws {MailkubeProviderError} When the key is refused or the API cannot be reached.
+   */
+  verify(): Promise<void>;
 }
 
 /**
@@ -52,6 +58,13 @@ export function init(
         // with `missing_required_field` (test/types/provider.ts pins this).
         const params = toSendParams(options, settings) as SendEmailParams;
         return await client.emails.send(params);
+      } catch (error) {
+        throw toProviderError(error);
+      }
+    },
+    async verify() {
+      try {
+        await client.credential.info();
       } catch (error) {
         throw toProviderError(error);
       }

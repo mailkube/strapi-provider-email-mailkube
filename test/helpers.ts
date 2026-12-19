@@ -14,6 +14,20 @@ export const BASE_URL = "https://api.mailkube.com/mta/v1/";
 /** The test key. Never a real one. */
 export const API_KEY = "mk_test";
 
+/** The `api-keys/me` answer, in the shape the SDK decodes (`mailkube-node/test/credential.test.ts`). */
+export const KEY_ANSWER = {
+  object: "api_key",
+  key_id: "k3v9x2m8q1w7r4t6y0p5s2a8",
+  name: "production-backend",
+  description: null,
+  created_at: "2026-09-02T08:14:03Z",
+  last_auth_at: "2026-10-19T16:41:22Z",
+  allowed_source_ips: [],
+  domain: { name: "example.test" },
+  organization: { name: "Example Ltd", alias: "example" },
+  plan: { code: "plan", name: "Momentum", status: "active", quotas: [] },
+};
+
 /** Whatever the runtime's fetch accepts as its first argument. */
 type FetchInput = Parameters<typeof globalThis.fetch>[0];
 

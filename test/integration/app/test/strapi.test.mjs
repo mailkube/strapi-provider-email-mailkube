@@ -12,6 +12,7 @@ const MESSAGE = { to: "customer@acme.test", subject: "Your order shipped", text:
 let mock;
 let app;
 let emailService;
+let adminToken;
 
 before(async () => {
   mock = await startMock();
@@ -58,6 +59,22 @@ async function contentApiAuth() {
     lifespan: null,
   });
   return { authorization: `Bearer ${token.accessKey}` };
+}
+
+/**
+ * An admin's Authorization header: the first admin registered, as a new project's owner does.
+ * @returns {Promise<Record<string, string>>} The Authorization header.
+ */
+async function adminAuth() {
+  adminToken ??= (
+    await http("POST", "/admin/register-admin", {
+      firstname: "Ada",
+      lastname: "Admin",
+      email: "admin@example.test",
+      password: "Password123!",
+    })
+  ).json.data.token;
+  return { authorization: `Bearer ${adminToken}` };
 }
 
 test("1. boot: Strapi starts with the provider, which has send, and nothing is requested", () => {
@@ -225,6 +242,38 @@ test("9. Content API hostile bodies: an array and a malformed option are refused
   assert.equal(option.status, 400);
   assert.match(option.json.error.message, /mailkube\.idempotencyKey/);
   assert.equal(mock.requests.length, 0);
+});
+
+test("12. admin settings and verify: supportsVerify is true and verify checks the key once", async () => {
+  const auth = await adminAuth();
+
+  const settings = await http("GET", "/email/settings", undefined, auth);
+  const verify = await http("POST", "/email/verify", {}, auth);
+
+  assert.equal(settings.status, 200);
+  assert.equal(settings.json.supportsVerify, true);
+  assert.equal(verify.status, 200);
+  assert.equal(mock.requests.length, 1);
+  const [request] = mock.requests;
+  assert.equal(request.method, "GET");
+  assert.equal(request.path, "/mta/v1/api-keys/me");
+  assert.equal(request.headers.authorization, "Bearer mk_test_integration");
+  assert.match(request.headers["user-agent"], / strapi-provider-email-mailkube\/\d/);
+});
+
+test("13. verify refused: a 403 answers HTTP 400 with the API's reason", async () => {
+  const auth = await adminAuth();
+  mock.enqueue({
+    status: 403,
+    headers: { "x-request-id": "req_13" },
+    body: { name: "invalid_api_key", message: "The API key is not valid" },
+  });
+
+  const verify = await http("POST", "/email/verify", {}, auth);
+
+  assert.equal(verify.status, 400);
+  assert.match(verify.json.error.message, /^Connection verification failed: .*invalid_api_key/);
+  assert.equal(mock.requests.length, 1);
 });
 
 test("14. transient error: a 503 rejects as not permanent, with no statusCode, after one request", async () => {
