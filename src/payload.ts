@@ -8,9 +8,12 @@
 import type { SendEmailParams } from "@mailkube/mailkube-node";
 
 import { formatAddress, formatRecipients, type EmailAddress } from "./addresses.js";
+import { toAttachment, type MailkubeAttachment } from "./attachments.js";
+import { toHeaders, type HeaderOptions } from "./headers.js";
 import { isUnset, omitUndefined } from "./unset.js";
 
 export type { EmailAddress } from "./addresses.js";
+export type { MailkubeAttachment } from "./attachments.js";
 
 /** The `settings` of the `email` plugin's config that this provider reads. */
 export interface MailkubeProviderSettings {
@@ -21,7 +24,7 @@ export interface MailkubeProviderSettings {
 }
 
 /** The options of `strapi.plugin("email").service("email").send()` that Mailkube sends. */
-export interface MailkubeSendOptions {
+export interface MailkubeSendOptions extends HeaderOptions {
   from?: EmailAddress;
   to: EmailAddress | EmailAddress[];
   cc?: EmailAddress | EmailAddress[];
@@ -30,6 +33,7 @@ export interface MailkubeSendOptions {
   subject?: string;
   text?: string;
   html?: string;
+  attachments?: MailkubeAttachment[];
 }
 
 /**
@@ -66,6 +70,8 @@ export function toSendParams(
     subject: setOrUndefined(options.subject),
     text: setOrUndefined(options.text),
     html: setOrUndefined(options.html),
+    headers: toHeaders(options),
+    attachments: options.attachments?.length ? options.attachments.map(toAttachment) : undefined,
   };
   return omitUndefined(candidate);
 }
