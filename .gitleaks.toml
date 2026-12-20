@@ -7,3 +7,15 @@ useDefault = true
 description = "The idempotency key the README, docs and tests use as an example; not a credential"
 regexTarget = "secret"
 regexes = ['''^order-1234-shipped$''']
+
+[[allowlists]]
+description = "The harness's dummy Strapi secrets (test/integration/app/test/strapi-harness.mjs); they guard nothing"
+regexTarget = "secret"
+regexes = [
+  '''^harness-app-key-one,harness-app-key-two$''',
+  '''^harness-api-token-salt$''',
+  '''^harness-admin-jwt-secret$''',
+  '''^harness-transfer-token-salt$''',
+  '''^harness-encryption-key$''',
+  '''^harness-jwt-secret$''',
+]

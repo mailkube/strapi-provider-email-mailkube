@@ -29,6 +29,33 @@ updates:
       # only on push to `main`. Lift this when semantic-release ships writer 9.
       - dependency-name: "conventional-changelog-conventionalcommits"
         update-types: ["version-update:semver-major"]
+      # Held at 6.x on purpose. typescript-eslint 8.76, the latest, peer-depends on
+      # "typescript": ">=4.8.4 <6.1.0", so a 7.x bump fails `npm install` with ERESOLVE and no
+      # CI job passes. Lift this when typescript-eslint accepts 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "npm"
+    directory: "/test/integration/app"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+    groups:
+      # Strapi's packages are versioned together; one at a new version beside the others is the
+      # mixed tree that turns provider errors into 500s (.rules/STRAPI_INTEGRATION.md).
+      strapi:
+        patterns:
+          - "@strapi/*"
+    ignore:
+      # Held at 12.x on purpose: 13.x crashes with a segmentation fault on Node 22.12.0, the floor
+      # job's Node, before Strapi is involved. Lift this when a 13.x runs there.
+      - dependency-name: "better-sqlite3"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

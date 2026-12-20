@@ -32,6 +32,17 @@ npx --yes jscpd@4 --config .jscpd.json .   # duplication (DRY) gate
 ./scripts/check-rule-index.sh              # every .rules/*.md indexed in AGENTS.md
 ```
 
+The integration suite (`integration` and `integration-floor` in CI) boots a real Strapi 5 with the
+packed provider and a mock Mailkube API, and takes minutes and about 2,000 packages:
+
+```bash
+npm pack && mv strapi-provider-email-mailkube-*.tgz pkg.tgz
+cd test/integration/app
+npm ci && npm install --no-save ../../../pkg.tgz
+node --test --test-reporter=tap "test/*.test.mjs" | tee /tmp/tap.txt
+node scripts/check-tap.mjs <cases> < /tmp/tap.txt   # <cases>: the count in .github/workflows/ci.yml
+```
+
 `pre-commit run --all-files` runs the prettier + eslint + jscpd + commitlint hooks in one shot.
 
 ## SOLID, concretely (paradigm-neutral guidance)
