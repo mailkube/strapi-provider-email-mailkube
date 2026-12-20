@@ -30,6 +30,28 @@ updates:
       - dependency-name: "conventional-changelog-conventionalcommits"
         update-types: ["version-update:semver-major"]
 
+  - package-ecosystem: "npm"
+    directory: "/test/integration/app"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+    groups:
+      # Strapi's packages are versioned together; one at a new version beside the others is the
+      # mixed tree that turns provider errors into 500s (.rules/STRAPI_INTEGRATION.md).
+      strapi:
+        patterns:
+          - "@strapi/*"
+    ignore:
+      # Held at 12.x on purpose: 13.x crashes with a segmentation fault on Node 22.12.0, the floor
+      # job's Node, before Strapi is involved. Lift this when a 13.x runs there.
+      - dependency-name: "better-sqlite3"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: "github-actions"
     directory: "/"
     target-branch: "develop"

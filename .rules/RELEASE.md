@@ -66,6 +66,43 @@ semantic-release and must stay in `devDependencies`. Do **not** let it reach 10.
 writer 9, so `generateNotes` fails with `Missing helper` *after* the version has been decided.
 `.github/dependabot.yml` ignores that major for this reason.
 
+## Bootstrap, once
+
+npm attaches a trusted publisher only to a package that exists, and a new trusted publisher
+configuration expires unless its first successful publish happens within 2 days
+(<https://docs.npmjs.com/trusted-publishers>). So the first release takes these steps, in one sitting
+with the merge, once the PR is green and reviewed. They run from the mailkube npm organization's
+login, in a throwaway `node:26.2.0-bookworm` container; no command prints the token.
+
+0. **Login check**: `npm whoami` names the login, and `npm org ls mailkube` shows it a member with
+   publish rights. If it is missing, expired or short of rights, stop: no later step starts.
+1. **Create the package**: in a scratch checkout of the skeleton commit on `main`,
+   `npm install && npm version --no-git-tag-version 0.0.1 && npm publish --access public`. The bump
+   is never committed and no tag is pushed. `npm view strapi-provider-email-mailkube versions` lists
+   what landed (`0.0.0-stage`, `0.0.1`, or both), and each one is deprecated at once:
+   `npm deprecate strapi-provider-email-mailkube@<version> "Placeholder; install 1.0.0 or later"`.
+2. **Trusted publisher**: `npm trust github strapi-provider-email-mailkube --file release.yml
+   --repository mailkube/strapi-provider-email-mailkube --environment release --allow-publish
+   --yes`, then `npm trust list strapi-provider-email-mailkube`. `--allow-publish` matters:
+   configurations created after 3 September 2026 allow only `npm stage publish` by default, and
+   `@semantic-release/npm` runs `npm publish`, so without it the job fails after the tag and the
+   GitHub Release exist.
+3. **Merge**, right after step 2: squash-merge the PR titled
+   `feat: add the Mailkube email provider for Strapi`. With no tag, semantic-release's first release
+   is `1.0.0`, so the title carries no `!` and no `BREAKING CHANGE` footer. `release.yml` runs, the
+   `release` deployment waits for the reviewer's approval, and `1.0.0` is published through OIDC
+   with provenance. Then `npm view strapi-provider-email-mailkube dist-tags versions` shows `latest`
+   at `1.0.0`.
+4. **Recovery**: if the merge slips past 2 days, or the release fails before publishing, delete the
+   trusted publisher and recreate it with step 2's command, then re-run the release
+   (`gh run rerun`) the same day.
+
+A placeholder that is `latest` exports no `init`, and Strapi calls `provider.init()` outside its
+try block, so a project installing it dies at startup with `provider.init is not a function`. Run
+the deprecation and the merge in the same sitting.
+
+The `release` environment allows deployments from `main` only and requires a maintainer's approval.
+
 ## Do not put `provenance` in `publishConfig`
 
 `release.yml` sets `NPM_CONFIG_PROVENANCE: "true"` for the release job, which is the right scope.
