@@ -18,7 +18,7 @@ its own. Load the relevant rule file from `.rules/` based on the task.
 | `.rules/INTEGRATION_CONTRACT.md` | Touching the provider, the payload mapping, the options, the error translation, or anything tempted to talk to the API directly: the decisions every mailkube framework integration implements identically. Shared verbatim across every integration; changes are made centrally. |
 | `.rules/STRAPI_INTEGRATION.md` | The same tasks, for the **Strapi realization**: the file-to-responsibility map, how Strapi finds the provider, the field mapping and refusal rules, the error contract, the integration harness and the recorded deviations. |
 | `.rules/SDK_CONTRACT.md` | Understanding what the SDK underneath guarantees (config resolution, errors, idempotency, User-Agent) before assuming this package has to do any of it. Shared verbatim across every mailkube repo; changes are made centrally. |
-| `.rules/RELEASE.md` | Touching `release.yml`, `.releaserc.json`, versioning, or the npm OIDC publish flow. |
+| `.rules/RELEASE.md` | Touching `release.yml`, `.releaserc.json`, versioning, the npm OIDC publish flow, or how a PR is merged (squash into `develop`, merge commit into `main`). |
 | `.rules/CI_GATES.md` | Adding, removing or weakening a CI job, or when a release fails after the tag was already pushed: why the publish-readiness, dependency-floor, example-compilation and release-permission gates exist. Shared verbatim across every mailkube repo; changes are made centrally. |
 
 ## Key Conventions (always apply)

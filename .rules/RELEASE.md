@@ -56,6 +56,28 @@ So `.releaserc.json` loads neither `@semantic-release/git` nor `@semantic-releas
 keeps `@semantic-release/npm`, which writes `package.json` in the runner's working copy and publishes
 from it, and never touches git. **The generated release notes are the changelog.**
 
+## Merge methods keep `develop` and `main` in one history
+
+| PR | Method |
+|---|---|
+| Feature, fix or Dependabot PR into `develop` | Squash. The PR title becomes the commit. |
+| Release PR, `develop` into `main` | **Create a merge commit.** Never squash. |
+
+A squash writes a new commit on `main` and leaves the commits it replaced on `develop`, so the two
+branches diverge. The next release PR then carries a stale squash commit, and its message fails the
+`conventions` commitlint check. A merge commit puts `develop`'s history inside `main`: no divergence,
+and no back-merge PR from `main` to `develop`.
+
+- **Each commit on `develop` needs a Conventional Commits header.** `semantic-release` reads the
+  commits that a merge brings to `main`, so the release PR title does not decide the version, and
+  `conventions` lints every commit in the PR.
+- **Both gates must allow it**: the repository setting `allow_merge_commit` and `merge` in the `main`
+  ruleset's `allowed_merge_methods`. With either one off, the merge button offers squash only.
+- **A diverged `develop`**: if no PR is open and `git diff origin/main origin/develop` is empty, the
+  branches differ in history only. Reset it with
+  `git push --force-with-lease=develop:<develop sha> origin origin/main:refs/heads/develop`. If the
+  diff is not empty, `develop` holds unreleased work: do not reset it.
+
 ## The `conventionalcommits` preset is pinned to 9.x
 
 `.releaserc.json` sets `preset: "conventionalcommits"` on both `commit-analyzer` and
